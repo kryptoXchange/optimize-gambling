@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coin Flip Betting</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f13;
+      color: #e8e8f0;
+      font-family: 'Segoe UI', sans-serif;
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 320px;
+      min-width: 320px;
+      height: 100vh;
+      overflow: hidden;
+      background: #1a1a24;
+      border-right: 1px solid #2a2a3a;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 20px;
+      gap: 24px;
+    }
+
+    #sidebar h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #6b6b8a;
+    }
+
+    .balance-card {
+      background: linear-gradient(135deg, #1e1e30, #252535);
+      border: 1px solid #2e2e45;
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .balance-label {
+      font-size: 12px;
+      color: #6b6b8a;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+
+    .balance-amount {
+      font-size: 36px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -1px;
+    }
+
+    .balance-amount span {
+      font-size: 20px;
+      color: #6b6b8a;
+      font-weight: 400;
+    }
+
+    .balance-delta {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .balance-delta.positive { color: #4ade80; }
+    .balance-delta.negative { color: #f87171; }
+    .balance-delta.neutral  { color: #6b6b8a; }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: #1e1e30;
+      border: 1px solid #2a2a3a;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .stat-box .label { font-size: 11px; color: #6b6b8a; text-transform: uppercase; letter-spacing: 1px; }
+    .stat-box .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .stat-box .value.green { color: #4ade80; }
+    .stat-box .value.red   { color: #f87171; }
+    .stat-box .value.gold  { color: #fbbf24; }
+
+    .chart-wrap {
+      flex: 1;
+      min-height: 0;
+      background: #1a1a24;
+      border: 1px solid #2a2a3a;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chart-inner {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* ── Main Area ── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      padding: 40px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    /* ── Coin ── */
+    .coin-scene {
+      perspective: 800px;
+      width: 160px;
+      height: 160px;
+    }
+
+    .coin {
+      width: 160px;
+      height: 160px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.05s linear;
+    }
+
+    .coin-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 64px;
+      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+    }
+
+    .coin-heads {
+      background: radial-gradient(circle at 35% 35%, #ffe57a, #c8952a);
+      border: 4px solid #a07820;
+    }
+
+    .coin-tails {
+      background: radial-gradient(circle at 35% 35%, #d0d8e8, #8090a8);
+      border: 4px solid #607080;
+      transform: rotateY(180deg);
+    }
+
+    /* result glow */
+    .coin.result-heads .coin-heads { box-shadow: 0 0 40px #fbbf2488, 0 0 80px #fbbf2433; }
+    .coin.result-tails .coin-tails { box-shadow: 0 0 40px #818cf888, 0 0 80px #818cf833; }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* Pick side */
+    .pick-row {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .pick-btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 12px;
+      border: 2px solid #2a2a3a;
+      background: #1a1a24;
+      color: #9090b0;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pick-btn:hover { border-color: #404060; color: #ccc; }
+
+    .pick-btn.active-heads {
+      border-color: #fbbf24;
+      background: #2a2000;
+      color: #fbbf24;
+    }
+
+    .pick-btn.active-tails {
+      border-color: #818cf8;
+      background: #0d0d25;
+      color: #818cf8;
+    }
+
+    /* Bet amount */
+    .bet-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .bet-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .bet-input-wrap .dollar {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #6b6b8a;
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    #bet-input {
+      width: 100%;
+      padding: 13px 14px 13px 30px;
+      background: #1a1a24;
+      border: 2px solid #2a2a3a;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    #bet-input:focus { border-color: #4040a0; }
+
+    .quick-bets {
+      display: flex;
+      gap: 6px;
+    }
+
+    .qb {
+      padding: 8px 10px;
+      background: #1e1e30;
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      color: #9090b0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .qb:hover { border-color: #4040a0; color: #aaa; }
+
+    /* Flip button */
+    #flip-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: all 0.15s;
+      box-shadow: 0 4px 20px #4f46e560;
+    }
+
+    #flip-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #7577f5, #6056f5);
+      box-shadow: 0 6px 28px #4f46e580;
+      transform: translateY(-1px);
+    }
+
+    #flip-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Result banner */
+    #result-banner {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-msg {
+      font-size: 22px;
+      font-weight: 700;
+      padding: 10px 28px;
+      border-radius: 12px;
+      animation: popIn 0.3s cubic-bezier(.175,.885,.32,1.275);
+    }
+
+    .result-msg.win  { background: #052010; color: #4ade80; border: 1px solid #22c55e44; }
+    .result-msg.loss { background: #200505; color: #f87171; border: 1px solid #ef444444; }
+
+    @keyframes popIn {
+      from { transform: scale(0.7); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    /* Reset */
+    #reset-btn {
+      background: none;
+      border: 1px solid #2a2a3a;
+      border-radius: 8px;
+      color: #6b6b8a;
+      font-size: 12px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    #reset-btn:hover { color: #f87171; border-color: #f8717155; }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside id="sidebar">
+  <h2>Your Account</h2>
+
+  <div class="balance-card">
+    <div class="balance-label">Balance</div>
+    <div class="balance-amount"><span>$</span><span id="balance-display">1,000.00</span></div>
+    <div class="balance-delta neutral" id="session-delta">Session: $0.00</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="label">Wins</div>
+      <div class="value green" id="stat-wins">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Losses</div>
+      <div class="value red" id="stat-losses">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Win Rate</div>
+      <div class="value gold" id="stat-rate">—</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Best Win</div>
+      <div class="value green" id="stat-best">$0</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <h2>Balance History</h2>
+    <div class="chart-inner">
+      <canvas id="balance-chart"></canvas>
+    </div>
+  </div>
+
+  <button id="reset-btn">Reset Session</button>
+</aside>
+
+<!-- ── Main ── -->
+<main id="main">
+  <h1>Coin Flip</h1>
+
+  <div class="coin-scene">
+    <div class="coin" id="coin">
+      <div class="coin-face coin-heads">🪙</div>
+      <div class="coin-face coin-tails">🌙</div>
+    </div>
+  </div>
+
+  <div id="result-banner"></div>
+
+  <div class="controls">
+    <div class="pick-row">
+      <button class="pick-btn" id="btn-heads" onclick="selectSide('heads')">🪙 Heads</button>
+      <button class="pick-btn" id="btn-tails" onclick="selectSide('tails')">🌙 Tails</button>
+    </div>
+
+    <div class="bet-row">
+      <div class="bet-input-wrap">
+        <span class="dollar">$</span>
+        <input type="number" id="bet-input" value="10" min="1" step="1" />
+      </div>
+      <div class="quick-bets">
+        <button class="qb" onclick="setBet(10)">$10</button>
+        <button class="qb" onclick="setBet(50)">$50</button>
+        <button class="qb" onclick="setBet(100)">$100</button>
+        <button class="qb" onclick="halfBet()">½</button>
+        <button class="qb" onclick="doubleBet()">2×</button>
+        <button class="qb" onclick="allIn()">All In</button>
+      </div>
+    </div>
+
+    <button id="flip-btn" onclick="flip()">Flip Coin</button>
+  </div>
+</main>
+
+<script>
+  const STARTING_BALANCE = 1000;
+  let balance    = STARTING_BALANCE;
+  let selected   = null;   // 'heads' | 'tails'
+  let spinning   = false;
+  let wins       = 0;
+  let losses     = 0;
+  let bestWin    = 0;
+  let history    = [STARTING_BALANCE];  // balance snapshots
+
+  const coin        = document.getElementById('coin');
+  const flipBtn     = document.getElementById('flip-btn');
+  const resultBanner= document.getElementById('result-banner');
+
+  // ── Chart ──
+  const ctx = document.getElementById('balance-chart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Start'],
+      datasets: [{
+        data: [STARTING_BALANCE],
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.12)',
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.35,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { color: '#2a2a3a' },
+          ticks: { color: '#6b6b8a', font: { size: 11 },
+                   callback: v => '$' + v.toLocaleString() }
+        }
+      }
+    }
+  });
+
+  function pushChart(val) {
+    chart.data.labels.push('');
+    chart.data.datasets[0].data.push(val);
+    // colour line based on profit/loss
+    const profit = val >= STARTING_BALANCE;
+    chart.data.datasets[0].borderColor = profit ? '#4ade80' : '#f87171';
+    chart.data.datasets[0].backgroundColor = profit
+      ? 'rgba(74,222,128,0.10)' : 'rgba(248,113,113,0.10)';
+    chart.update();
+  }
+
+  // ── UI helpers ──
+  function fmt(n) { return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  function updateUI() {
+    document.getElementById('balance-display').textContent = fmt(balance);
+    const delta = balance - STARTING_BALANCE;
+    const el = document.getElementById('session-delta');
+    el.textContent = 'Session: ' + (delta >= 0 ? '+' : '') + '$' + fmt(Math.abs(delta));
+    el.className = 'balance-delta ' + (delta > 0 ? 'positive' : delta < 0 ? 'negative' : 'neutral');
+
+    document.getElementById('stat-wins').textContent = wins;
+    document.getElementById('stat-losses').textContent = losses;
+    const total = wins + losses;
+    document.getElementById('stat-rate').textContent =
+      total ? Math.round(wins / total * 100) + '%' : '—';
+    document.getElementById('stat-best').textContent = '$' + fmt(bestWin);
+  }
+
+  function selectSide(side) {
+    selected = side;
+    document.getElementById('btn-heads').className =
+      'pick-btn' + (side === 'heads' ? ' active-heads' : '');
+    document.getElementById('btn-tails').className =
+      'pick-btn' + (side === 'tails' ? ' active-tails' : '');
+  }
+
+  function getBet() { return parseFloat(document.getElementById('bet-input').value) || 0; }
+  function setBet(n) { document.getElementById('bet-input').value = n; }
+  function halfBet()   { setBet(Math.max(1, Math.floor(getBet() / 2))); }
+  function doubleBet() { setBet(Math.min(balance, getBet() * 2)); }
+  function allIn()     { setBet(Math.floor(balance)); }
+
+  // ── Coin flip animation ──
+  function animateCoin(rotations, result, onDone) {
+    const totalFrames = 30;
+    const endAngle = rotations * 360 + (result === 'tails' ? 180 : 0);
+    let frame = 0;
+
+    function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+
+    function step() {
+      const t = easeOut(frame / totalFrames);
+      const angle = t * endAngle;
+      coin.style.transform = `rotateY(${angle}deg)`;
+      frame++;
+      if (frame <= totalFrames) {
+        requestAnimationFrame(step);
+      } else {
+        coin.style.transform = `rotateY(${endAngle % 360}deg)`;
+        onDone();
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ── Main flip logic ──
+  function flip() {
+    if (spinning) return;
+    if (!selected) { flash('Pick Heads or Tails first!'); return; }
+
+    const bet = getBet();
+    if (bet <= 0) { flash('Enter a bet amount!'); return; }
+    if (bet > balance) { flash('Not enough balance!'); return; }
+
+    spinning = true;
+    flipBtn.disabled = true;
+    resultBanner.innerHTML = '';
+    coin.className = 'coin';
+
+    const result   = Math.random() < 0.5 ? 'heads' : 'tails';
+    const rotations = 4 + Math.floor(Math.random() * 4);
+
+    animateCoin(rotations, result, () => {
+      const won = result === selected;
+
+      if (won) {
+        balance += bet;
+        wins++;
+        if (bet > bestWin) bestWin = bet;
+        coin.classList.add('result-heads');
+        showResult('win', `You won $${fmt(bet)}!`);
+      } else {
+        balance -= bet;
+        losses++;
+        coin.classList.add('result-tails');
+        showResult('loss', `You lost $${fmt(bet)}`);
+      }
+
+      if (balance <= 0) { balance = 0; }
+      pushChart(balance);
+      updateUI();
+
+      spinning = false;
+      flipBtn.disabled = false;
+
+      if (balance <= 0) {
+        setTimeout(() => alert('You ran out of money! Resetting...'), 300);
+        setTimeout(reset, 400);
+      }
+    });
+  }
+
+  function showResult(type, msg) {
+    resultBanner.innerHTML = `<div class="result-msg ${type}">${msg}</div>`;
+  }
+
+  function flash(msg) {
+    resultBanner.innerHTML = `<div class="result-msg loss">${msg}</div>`;
+    setTimeout(() => resultBanner.innerHTML = '', 2000);
+  }
+
+  // ── Reset ──
+  function reset() {
+    balance = STARTING_BALANCE;
+    wins = losses = bestWin = 0;
+    history = [STARTING_BALANCE];
+    chart.data.labels = ['Start'];
+    chart.data.datasets[0].data = [STARTING_BALANCE];
+    chart.data.datasets[0].borderColor = '#6366f1';
+    chart.data.datasets[0].backgroundColor = 'rgba(99,102,241,0.12)';
+    chart.update();
+    resultBanner.innerHTML = '';
+    coin.className = 'coin';
+    coin.style.transform = 'rotateY(0deg)';
+    selected = null;
+    document.getElementById('btn-heads').className = 'pick-btn';
+    document.getElementById('btn-tails').className = 'pick-btn';
+    updateUI();
+  }
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    if (confirm('Reset your session?')) reset();
+  });
+
+  // init
+  updateUI();
+</script>
+</body>
+</html>
